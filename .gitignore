@@ -11,3 +11,5 @@ ios/
 *.log
 *.sqlite
 *.db
+.vercel
+.env*

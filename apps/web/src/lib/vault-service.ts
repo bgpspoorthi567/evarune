@@ -178,6 +178,8 @@ export async function listDecryptedEntries(
   const results: DecryptedDiaryEntry[] = [];
 
   for (const record of records) {
+    if (record.tombstone) continue;
+
     const content = await decryptJson<DiaryEntryContent>(
       dek,
       {
@@ -196,4 +198,55 @@ export async function listDecryptedEntries(
   }
 
   return results;
+}
+
+export async function deleteEncryptedEntry(
+  vaultId: string,
+  dek: Uint8Array,
+  entry: { id: string; revision: number }
+): Promise<void> {
+  const now = new Date().toISOString();
+  const nextRevision = entry.revision + 1;
+
+  // Encrypt a minimal empty payload so the record stays strictly valid & private
+  const emptyContent = buildEntryContent({
+    title: '',
+    body: '',
+    entryDate: now.slice(0, 10),
+    mood: null,
+    tags: [],
+  });
+
+  const envelope = await encryptJson(
+    dek,
+    emptyContent,
+    buildRecordAad(vaultId, entry.id, CRYPTO_VERSION)
+  );
+
+  const tombstoneRecord: EncryptedDiaryRecord = {
+    id: entry.id,
+    vaultId,
+    encryptedPayloadBase64: envelope.ciphertextBase64,
+    nonceBase64: envelope.nonceBase64,
+    cryptoVersion: envelope.cryptoVersion,
+    schemaVersion: SCHEMA_VERSION,
+    revision: nextRevision,
+    updatedAt: now,
+    tombstone: true,
+  };
+
+  const outboxItem: SyncOutboxItem = {
+    id: crypto.randomUUID(),
+    vaultId,
+    recordId: entry.id,
+    idempotencyKey: `${entry.id}:rev:${nextRevision}`,
+    operation: 'delete',
+    status: 'pending',
+    attempts: 0,
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  await diaryRepo.upsertRecordWithOutbox(tombstoneRecord, outboxItem);
 }

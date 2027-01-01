@@ -10,6 +10,7 @@ import { useVaultSession } from '../../components/VaultSessionProvider';
 export default function VaultSetupPage() {
   const router = useRouter();
   const { unlockSession } = useVaultSession();
+  const [displayName, setDisplayName] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -19,9 +20,9 @@ export default function VaultSetupPage() {
     password.length === 0
       ? null
       : password.length < 4
-        ? 'Weak - use at least 4 characters'
+        ? 'Weak — use at least 4 characters'
         : password.length < 8
-          ? 'Good Â— consider a longer passphrase'
+          ? 'Good — consider a longer passphrase'
           : 'Strong';
 
   async function handleSubmit(e: React.FormEvent) {
@@ -39,6 +40,9 @@ export default function VaultSetupPage() {
     setBusy(true);
     try {
       const { vault, dek } = await createLocalVault(password);
+      if (displayName.trim()) {
+        localStorage.setItem('evarune-display-name', displayName.trim());
+      }
       unlockSession(vault.id, dek);
       router.push('/dashboard');
     } catch (err) {
@@ -49,10 +53,30 @@ export default function VaultSetupPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md rounded-3xl border border-[#E6DDD5] bg-white/85 p-8 space-y-6 shadow-sm">
+    <main
+      className="relative min-h-screen flex items-center justify-center px-6 py-12 overflow-hidden"
+      style={{ backgroundColor: '#F5ECE1' }}
+    >
+      {/* Full-bleed floral lace diary background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-cover bg-center"
+        style={{ backgroundImage: "url('/unlock-bg.jpg')" }}
+      />
+
+      {/* Soft warm vignette so text stays crisp */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(circle at center, rgba(248, 241, 232, 0.25) 0%, rgba(235, 221, 206, 0.55) 100%)',
+        }}
+      />
+
+      <div className="relative w-full max-w-md rounded-3xl border border-[#E6D4CC]/90 bg-[#FFFBF7]/85 backdrop-blur-md p-8 space-y-6 shadow-[0_24px_64px_-24px_rgba(92,64,73,0.28)]">
         <div className="text-center space-y-1">
-          <Link href="/" className="font-[family-name:var(--font-heading)] text-3xl font-semibold">
+          <Link href="/" className="font-[family-name:var(--font-heading)] text-3xl font-semibold text-[#4A353B]">
             {brand.name}
           </Link>
           <p className="text-sm text-[#655A68]">Create your encrypted local vault</p>
@@ -60,7 +84,22 @@ export default function VaultSetupPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label htmlFor="password" className="text-sm font-medium">
+            <label htmlFor="display-name" className="text-sm font-medium text-[#3D3136]">
+              Your name
+            </label>
+            <input
+              id="display-name"
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              disabled={busy}
+              placeholder="What should we call you? (optional)"
+              className="w-full rounded-xl border border-[#DFC9CC] bg-[#FFFDFB]/90 px-4 py-2.5 text-sm text-[#3D3136] placeholder:text-[#9D8C91] outline-none focus:border-[#9E7580]"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="password" className="text-sm font-medium text-[#3D3136]">
               Master password
             </label>
             <input
@@ -70,13 +109,13 @@ export default function VaultSetupPage() {
               onChange={(e) => setPassword(e.target.value)}
               disabled={busy}
               placeholder="Choose a strong passphrase"
-              className="w-full rounded-xl border border-[var(--color-dusty-rose)] bg-[var(--color-ivory)] px-4 py-2.5 text-sm outline-none focus:border-[var(--color-deep-plum)]"
+              className="w-full rounded-xl border border-[#DFC9CC] bg-[#FFFDFB]/90 px-4 py-2.5 text-sm text-[#3D3136] placeholder:text-[#9D8C91] outline-none focus:border-[#9E7580]"
             />
             {strength && <p className="text-xs text-[#655A68]">{strength}</p>}
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="confirm" className="text-sm font-medium">
+            <label htmlFor="confirm" className="text-sm font-medium text-[#3D3136]">
               Confirm master password
             </label>
             <input
@@ -86,7 +125,7 @@ export default function VaultSetupPage() {
               onChange={(e) => setConfirmPassword(e.target.value)}
               disabled={busy}
               placeholder="Re-enter your passphrase"
-              className="w-full rounded-xl border border-[var(--color-dusty-rose)] bg-[var(--color-ivory)] px-4 py-2.5 text-sm outline-none focus:border-[var(--color-deep-plum)]"
+              className="w-full rounded-xl border border-[#DFC9CC] bg-[#FFFDFB]/90 px-4 py-2.5 text-sm text-[#3D3136] placeholder:text-[#9D8C91] outline-none focus:border-[#9E7580]"
             />
           </div>
 
@@ -95,9 +134,9 @@ export default function VaultSetupPage() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-full bg-[var(--color-deep-plum)] text-[var(--color-ivory)] py-3 text-sm font-medium hover:opacity-90 transition disabled:opacity-60"
+            className="w-full rounded-full bg-[#9E7680] hover:bg-[#8D6670] text-[#FFFBF7] py-3 text-sm font-medium transition disabled:opacity-60"
           >
-            {busy ? 'Deriving key (Argon2id)Â…' : 'Create Local Vault'}
+            {busy ? 'Deriving key (Argon2id)…' : 'Create Local Vault'}
           </button>
         </form>
 
@@ -108,7 +147,7 @@ export default function VaultSetupPage() {
 
         <p className="text-center text-xs text-[#655A68]">
           Already have a vault?{' '}
-          <Link href="/unlock" className="underline">
+          <Link href="/unlock" className="underline underline-offset-4 text-[#8D6670] hover:text-[#3D3136]">
             Unlock instead
           </Link>
         </p>

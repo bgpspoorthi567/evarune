@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import { MOODS, brand, type MoodId } from '@evarune/design-tokens';
 import { useVaultSession } from '../../components/VaultSessionProvider';
 import {
+  deleteEncryptedEntry,
   listDecryptedEntries,
   saveEncryptedEntry,
   type DecryptedDiaryEntry,
 } from '../../lib/vault-service';
 import { getMoodTheme } from '../../lib/mood-themes';
+import { exportEvaruneBackup, importEvaruneBackup } from '../../lib/backup';
 
 type TabId = 'home' | 'journal' | 'calendar' | 'insights' | 'settings';
 type ViewMode = 'read' | 'edit';
@@ -99,12 +101,6 @@ function NavIcon({ name, className = 'w-4 h-4' }: { name: string; className?: st
           <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1Z" />
         </svg>
       );
-    case 'flame':
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>
-          <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-        </svg>
-      );
     default:
       return null;
   }
@@ -119,8 +115,22 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [theme, setTheme] = useState<ThemeMode>('midnight');
+  useEffect(() => {
+  const savedTheme = localStorage.getItem('evarune-theme') as ThemeMode | null;
+  if (savedTheme === 'midnight' || savedTheme === 'ivory') {
+    setTheme(savedTheme);
+  }
+}, []);
 
-  const [search, setSearch] = useState('');
+function toggleTheme() {
+  setTheme((prev) => {
+    const next = prev === 'midnight' ? 'ivory' : 'midnight';
+    localStorage.setItem('evarune-theme', next);
+    return next;
+  });
+}
+
+
   const [moodFilter, setMoodFilter] = useState<MoodId | 'all'>('all');
 
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -133,7 +143,7 @@ export default function DashboardPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [weeklyGoal, setWeeklyGoal] = useState(5);
 
-  // Studio Diary controls (2nd pic)
+  // Studio Diary controls
   const [activeTool, setActiveTool] = useState<ToolId>('text');
   const [inkColor, setInkColor] = useState('#2F2626');
   const [fontSize, setFontSize] = useState(17);
@@ -142,11 +152,24 @@ export default function DashboardPage() {
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
+  // Backup & Delete state
+  const [backupPass, setBackupPass] = useState('');
+  const [backupMsg, setBackupMsg] = useState('');
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   // Client-safe dates
   const [todayIso, setTodayIso] = useState('');
   const [greeting, setGreeting] = useState('Welcome back');
+  const [displayName, setDisplayName] = useState('');
+
+useEffect(() => {
+  const savedName = localStorage.getItem('evarune-display-name');
+  if (savedName) setDisplayName(savedName);
+}, []);
   const [calYear, setCalYear] = useState(2027);
   const [calMonth, setCalMonth] = useState(0);
+
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const now = new Date();
@@ -246,6 +269,17 @@ export default function DashboardPage() {
     return { totalWords, currentStreak, weeklyCount, moodCounts };
   }, [entries, entryDates, todayIso]);
 
+  const filteredEntries = useMemo(() => {
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return entries;
+  return entries.filter(
+    (e) =>
+      e.content.title.toLowerCase().includes(q) ||
+      e.content.body.toLowerCase().includes(q) ||
+      (e.content.mood ?? '').toLowerCase().includes(q)
+  );
+}, [entries, searchQuery]);
+
   function startNewEntry(defaultDate?: string) {
     setActiveId(null);
     setTitle('');
@@ -258,7 +292,7 @@ export default function DashboardPage() {
     setActiveTab('journal');
   }
 
-  function openEntry(entry: DecryptedDiaryEntry) {
+  function openEntry(entry: DecryptedDiaryEntry, startInEdit = false) {
     setActiveId(entry.id);
     setTitle(entry.content.title);
     setBody(entry.content.body);
@@ -266,8 +300,27 @@ export default function DashboardPage() {
     setMood(entry.content.mood ?? 'peaceful');
     setTags(entry.content.tags ?? []);
     setStatus(null);
-    setMode('read');
+    setMode(startInEdit ? 'edit' : 'read');
     setActiveTab('journal');
+  }
+
+async function handleDeleteEntry(id: string) {
+    if (!session) return;
+    const target = entries.find((item) => item.id === id);
+    if (!target) return;
+
+    await deleteEncryptedEntry(session.vaultId, session.dek, {
+      id: target.id,
+      revision: target.revision,
+    });
+
+    setEntries((prev) => prev.filter((item) => item.id !== id));
+    if (activeId === id) {
+      setActiveId(null);
+      setTitle('');
+      setBody('');
+    }
+    setDeletingId(null);
   }
 
   function insertSticker(sticker: string) {
@@ -309,10 +362,62 @@ export default function DashboardPage() {
     }
   }
 
+  async function handleExportBackup() {
+    if (backupPass.length < 4) {
+      setBackupMsg('Enter a passphrase (at least 4 characters) first.');
+      return;
+    }
+    try {
+      await exportEvaruneBackup(entries, backupPass);
+      setBackupMsg('Encrypted .evarune backup downloaded.');
+    } catch {
+      setBackupMsg('Could not create backup file.');
+    }
+  }
+
+  async function handleImportBackup(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !session) return;
+    if (backupPass.length < 4) {
+      setBackupMsg('Enter your backup passphrase before selecting a file.');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const restored = await importEvaruneBackup<DecryptedDiaryEntry>(file, backupPass);
+      const savedItems: DecryptedDiaryEntry[] = [];
+      for (const item of restored) {
+        const saved = await saveEncryptedEntry(session.vaultId, session.dek, {
+          id: item.id,
+          revision: item.revision,
+          title: item.content.title,
+          body: item.content.body,
+          entryDate: item.content.entryDate,
+          mood: item.content.mood ?? 'peaceful',
+          tags: item.content.tags ?? [],
+        });
+        savedItems.push(saved);
+      }
+      setEntries((prev) => {
+        const map = new Map(prev.map((n) => [n.id, n]));
+        savedItems.forEach((n) => map.set(n.id, n));
+        return Array.from(map.values()).sort(
+          (a, b) =>
+            b.content.entryDate.localeCompare(a.content.entryDate) ||
+            b.updatedAt.localeCompare(a.updatedAt)
+        );
+      });
+      setBackupMsg(`Restored ${savedItems.length} encrypted entries.`);
+    } catch {
+      setBackupMsg('Wrong passphrase or invalid .evarune file.');
+    } finally {
+      e.target.value = '';
+    }
+  }
+
   if (!session) return null;
 
   const isDark = theme === 'midnight';
-  const moodTheme = getMoodTheme(mood);
   const weeklyPct = Math.min(100, Math.round((stats.weeklyCount / Math.max(1, weeklyGoal)) * 100));
   const monthLabel = new Date(calYear, calMonth, 1).toLocaleDateString('en-US', {
     month: 'long',
@@ -333,6 +438,14 @@ export default function DashboardPage() {
       'repeating-linear-gradient(to bottom, #FAF6EE 0px, #FAF6EE 31px, #EAE0D1 32px)',
   };
 
+  const navItems: Array<{ id: TabId; label: string; icon: string }> = [
+    { id: 'home', label: 'Journal', icon: 'journal' },
+    { id: 'journal', label: 'Write', icon: 'write' },
+    { id: 'calendar', label: 'Calendar', icon: 'calendar' },
+    { id: 'insights', label: 'Insights', icon: 'insights' },
+    { id: 'settings', label: 'Settings', icon: 'settings' },
+  ];
+
   return (
     <div
       className={`min-h-screen flex flex-col lg:flex-row transition-all duration-500 ${
@@ -347,17 +460,17 @@ export default function DashboardPage() {
         backgroundAttachment: 'fixed',
       }}
     >
-      {/* Left Sidebar (Midnight style) */}
+      {/* Desktop Sidebar */}
       <aside
-        className={`w-full lg:w-56 shrink-0 border-b lg:border-b-0 lg:border-r p-5 flex flex-col gap-6 ${
+        className={`hidden lg:flex w-56 shrink-0 border-r p-5 flex-col gap-6 ${
           isDark
             ? 'bg-[#141110]/75 backdrop-blur-md border-[#2A2320]/80'
             : 'bg-[#FFFBF7]/75 backdrop-blur-md border-[#E6D6D3]/80'
         }`}
       >
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E6B35A]/20 text-[#E6B35A] text-sm">
-            ☾
+          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E6B35A]/20 text-[#E6B35A]">
+            <NavIcon name="moon" className="w-4 h-4" />
           </span>
           <span className="font-[family-name:var(--font-heading)] text-xl font-semibold tracking-wide text-[#E6B35A]">
             {brand.name}
@@ -365,15 +478,7 @@ export default function DashboardPage() {
         </div>
 
         <nav className="space-y-1.5 text-sm">
-          {(
-            [
-              { id: 'home', label: 'Journal', icon: '📖' },
-              { id: 'journal', label: 'Write', icon: '✍️' },
-              { id: 'calendar', label: 'Calendar', icon: '📅' },
-              { id: 'insights', label: 'Insights', icon: '📊' },
-              { id: 'settings', label: 'Settings', icon: '⚙️' },
-            ] as const
-          ).map((item) => {
+          {navItems.map((item) => {
             const active = activeTab === item.id;
             return (
               <button
@@ -425,11 +530,10 @@ export default function DashboardPage() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 p-5 lg:p-8 overflow-y-auto">
-        {/* HOME (1st pic — Midnight Hero + Streak + Writing Goal + Recent Notes) */}
+      <main className="flex-1 p-4 pb-24 lg:p-8 lg:pb-8 overflow-y-auto">
+        {/* HOME */}
         {activeTab === 'home' && (
           <div className="max-w-5xl mx-auto space-y-7">
-            {/* Hero Banner */}
             <div
               className={`relative overflow-hidden rounded-3xl border p-8 lg:p-10 shadow-xl backdrop-blur-md ${
                 isDark
@@ -446,7 +550,7 @@ export default function DashboardPage() {
                     {todayIso ? formatDisplayDate(todayIso) : 'Today'}
                   </p>
                   <h1 className="font-[family-name:var(--font-heading)] text-4xl lg:text-5xl font-semibold">
-                    {greeting}, Vinni.
+                    {greeting}{displayName.trim() ? `, ${displayName.trim()}.` : '.'}
                   </h1>
                   <p className={`text-sm max-w-md ${isDark ? 'text-[#D8CCC2]' : 'text-[#5E4D52]'}`}>
                     Ready to capture your thoughts in the quiet of the day?
@@ -464,7 +568,7 @@ export default function DashboardPage() {
 
             {/* Stats Row */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className={`rounded-2xl border p-6 text-center space-y-1.5 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <div className={`rounded-2xl border p-6 text-center space-y-1.5 backdrop-blur-md ${isDark ? 'bg-[#211C19]/80 border-[#312924]' : 'bg-[#FFFBF7]/85 border-[#E6D6D3]'}`}>
                 <p className="text-xl">🔥</p>
                 <p className="font-[family-name:var(--font-heading)] text-3xl font-semibold">
                   {stats.currentStreak} {stats.currentStreak === 1 ? 'Day' : 'Days'}
@@ -472,7 +576,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] uppercase tracking-widest opacity-60">Current Streak</p>
               </div>
 
-              <div className={`rounded-2xl border p-6 text-center space-y-1.5 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <div className={`rounded-2xl border p-6 text-center space-y-1.5 backdrop-blur-md ${isDark ? 'bg-[#211C19]/80 border-[#312924]' : 'bg-[#FFFBF7]/85 border-[#E6D6D3]'}`}>
                 <p className="text-xl">✍️</p>
                 <p className="font-[family-name:var(--font-heading)] text-3xl font-semibold">
                   {entries.length}
@@ -480,7 +584,7 @@ export default function DashboardPage() {
                 <p className="text-[10px] uppercase tracking-widest opacity-60">Total Entries</p>
               </div>
 
-              <div className={`md:col-span-2 rounded-2xl border p-6 flex flex-col justify-between gap-3 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <div className={`md:col-span-2 rounded-2xl border p-6 flex flex-col justify-between gap-3 backdrop-blur-md ${isDark ? 'bg-[#211C19]/80 border-[#312924]' : 'bg-[#FFFBF7]/85 border-[#E6D6D3]'}`}>
                 <div>
                   <h2 className="font-[family-name:var(--font-heading)] text-2xl font-semibold">
                     Writing Goal
@@ -500,17 +604,26 @@ export default function DashboardPage() {
 
             {/* Recent Notes */}
             <section className="space-y-4">
-              <div className="flex items-center justify-between">
+           <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="font-[family-name:var(--font-heading)] text-2xl font-semibold">
                   Recent Notes
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('calendar')}
-                  className="text-xs text-[#E6B35A] hover:underline"
-                >
-                  View All &rarr;
-                </button>
+                <div className="flex items-center gap-3">
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search memories..."
+                    className="rounded-full border border-current/20 bg-transparent px-4 py-1.5 text-xs outline-none focus:border-[#E6B35A]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('calendar')}
+                    className="text-xs text-[#E6B35A] hover:underline"
+                  >
+                    View All &rarr;
+                  </button>
+                </div>
               </div>
 
               {loading ? (
@@ -519,26 +632,66 @@ export default function DashboardPage() {
                 <p className="text-sm opacity-60">No entries yet. Click Start Writing above.</p>
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {entries.slice(0, 6).map((entry) => (
-                    <button
+                  {(searchQuery.trim() ? filteredEntries : entries.slice(0, 6)).map((entry) => (
+                    <div
                       key={entry.id}
-                      type="button"
-                      onClick={() => openEntry(entry)}
-                      className={`text-left rounded-2xl border p-5 space-y-2 transition hover:border-[#E6B35A]/60 ${
-                        isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'
+                      className={`rounded-2xl border p-5 flex flex-col gap-2 transition hover:border-[#E6B35A]/60 backdrop-blur-md ${
+                        isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'
                       }`}
                     >
-                      <div className="flex items-center justify-between text-[11px] opacity-65">
-                        <span>{formatDisplayDate(entry.content.entryDate)}</span>
-                        <span className="capitalize">{entry.content.mood ?? 'peaceful'}</span>
+                      <button
+                        type="button"
+                        onClick={() => openEntry(entry)}
+                        className="text-left space-y-2 flex-1"
+                      >
+                        <div className="flex items-center justify-between text-[11px] opacity-65">
+                          <span>{formatDisplayDate(entry.content.entryDate)}</span>
+                          <span className="capitalize">{entry.content.mood ?? 'peaceful'}</span>
+                        </div>
+                        <p className="font-[family-name:var(--font-heading)] text-xl font-semibold truncate">
+                          {entry.content.title}
+                        </p>
+                        <p className="text-xs opacity-70 line-clamp-2 font-[family-name:var(--font-diary)]">
+                          {entry.content.body}
+                        </p>
+                      </button>
+
+                      <div className="pt-2 border-t border-current/10 flex items-center justify-end gap-2 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => openEntry(entry, true)}
+                          className="rounded-lg border border-current/20 px-2.5 py-1 hover:border-[#E6B35A]"
+                        >
+                          Edit
+                        </button>
+                        {deletingId === entry.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteEntry(entry.id)}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1 text-white"
+                            >
+                              Confirm
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeletingId(null)}
+                              className="rounded-lg border border-current/20 px-2.5 py-1 opacity-75"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingId(entry.id)}
+                            className="rounded-lg border border-rose-400/50 px-2.5 py-1 text-rose-400 hover:bg-rose-500/10"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
-                      <p className="font-[family-name:var(--font-heading)] text-xl font-semibold truncate">
-                        {entry.content.title}
-                      </p>
-                      <p className="text-xs opacity-70 line-clamp-2 font-[family-name:var(--font-diary)]">
-                        {entry.content.body}
-                      </p>
-                    </button>
+                    </div>
                   ))}
                 </div>
               )}
@@ -546,10 +699,9 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* STUDIO DIARY WRITER (2nd pic — Tools Left | Lined Paper Center | Stickers Right) */}
+        {/* STUDIO DIARY WRITER */}
         {activeTab === 'journal' && (
           <div className="max-w-7xl mx-auto flex flex-col gap-4">
-            {/* Top Bar */}
             <div className="flex items-center justify-between px-1">
               <button
                 type="button"
@@ -821,7 +973,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-2 text-center text-[11px] uppercase opacity-60">
+            <div className="hidden lg:grid grid-cols-7 gap-2 text-center text-[11px] uppercase opacity-60">
               {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
                 <div key={d}>{d}</div>
               ))}
@@ -829,36 +981,69 @@ export default function DashboardPage() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
               {monthCells.map((day, idx) => {
-                if (!day) return <div key={`b-${idx}`} className="min-h-[100px]" />;
+                if (!day) return <div key={`b-${idx}`} className="hidden lg:block min-h-[100px]" />;
                 const iso = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const list = (entryByDate.get(iso) ?? []).filter((e) =>
                   moodFilter === 'all' ? true : e.content.mood === moodFilter
                 );
                 const first = list[0];
                 return (
-                  <button
+                  <div
                     key={iso}
-                    type="button"
-                    onClick={() => (first ? openEntry(first) : startNewEntry(iso))}
-                    className={`min-h-[105px] rounded-2xl border p-3 text-left flex flex-col gap-1 transition hover:border-[#E6B35A] ${
-                      isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'
+                    className={`min-h-[110px] rounded-2xl border p-3 text-left flex flex-col gap-1 transition hover:border-[#E6B35A] backdrop-blur-md ${
+                      isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'
                     }`}
                   >
-                    <div className="flex justify-between items-center">
-                      <span className="text-sm font-semibold">{day}</span>
-                      {first && (
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: getMoodTheme(first.content.mood).accentHex }}
-                        />
+                    <button
+                      type="button"
+                      onClick={() => (first ? openEntry(first) : startNewEntry(iso))}
+                      className="text-left flex-1 flex flex-col gap-1"
+                    >
+                      <div className="flex justify-between items-center w-full">
+                        <span className="text-sm font-semibold">{day}</span>
+                        {first && (
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: getMoodTheme(first.content.mood).accentHex }}
+                          />
+                        )}
+                      </div>
+                      {first ? (
+                        <p className="text-[11px] opacity-75 line-clamp-2">{first.content.title}</p>
+                      ) : (
+                        <span className="text-[10px] opacity-40 mt-auto">+ Write</span>
                       )}
-                    </div>
-                    {first ? (
-                      <p className="text-[11px] opacity-75 line-clamp-2">{first.content.title}</p>
-                    ) : (
-                      <span className="text-[10px] opacity-40 mt-auto">+ Write</span>
+                    </button>
+
+                    {first && (
+                      <div className="flex items-center justify-end gap-1.5 pt-1 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() => openEntry(first, true)}
+                          className="opacity-70 hover:opacity-100 underline"
+                        >
+                          Edit
+                        </button>
+                        {deletingId === first.id ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteEntry(first.id)}
+                            className="text-rose-400 font-semibold"
+                          >
+                            Confirm
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDeletingId(first.id)}
+                            className="text-rose-400/80 hover:text-rose-400"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -872,19 +1057,19 @@ export default function DashboardPage() {
               Insights &amp; Mood Balance
             </h2>
             <div className="grid sm:grid-cols-3 gap-4">
-              <div className={`rounded-2xl border p-5 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <div className={`rounded-2xl border p-5 backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
                 <p className="text-xs opacity-60">Current Streak</p>
                 <p className="font-[family-name:var(--font-heading)] text-3xl font-semibold">
                   {stats.currentStreak} Days
                 </p>
               </div>
-              <div className={`rounded-2xl border p-5 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <div className={`rounded-2xl border p-5 backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
                 <p className="text-xs opacity-60">Total Entries</p>
                 <p className="font-[family-name:var(--font-heading)] text-3xl font-semibold">
                   {entries.length}
                 </p>
               </div>
-              <div className={`rounded-2xl border p-5 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <div className={`rounded-2xl border p-5 backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
                 <p className="text-xs opacity-60">Total Words</p>
                 <p className="font-[family-name:var(--font-heading)] text-3xl font-semibold">
                   {stats.totalWords.toLocaleString()}
@@ -900,7 +1085,25 @@ export default function DashboardPage() {
             <h2 className="font-[family-name:var(--font-heading)] text-4xl font-semibold">
               Settings
             </h2>
-            <div className={`rounded-2xl border p-6 space-y-3 ${isDark ? 'bg-[#211C19] border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+            <div className={`rounded-2xl border p-6 space-y-3 backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+  <p className="font-semibold">Your Name</p>
+  <p className="text-xs opacity-75">
+    Used for your daily greeting on the dashboard.
+  </p>
+  <input
+    type="text"
+    value={displayName}
+    onChange={(e) => {
+      setDisplayName(e.target.value);
+      localStorage.setItem('evarune-display-name', e.target.value);
+    }}
+    placeholder="What should we call you?"
+    className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm outline-none"
+  />
+</div>
+
+            {/* Weekly Writing Goal */}
+            <div className={`rounded-2xl border p-6 space-y-3 backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
               <p className="font-semibold">Weekly Writing Goal</p>
               <div className="flex items-center gap-3">
                 <input
@@ -914,9 +1117,103 @@ export default function DashboardPage() {
                 <span className="text-sm">{weeklyGoal} days / week</span>
               </div>
             </div>
+
+            {/* Encrypted .evarune Backup */}
+            <div className={`rounded-2xl border p-6 space-y-3 backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <p className="font-semibold">Encrypted Backup (.evarune)</p>
+              <p className="text-xs opacity-75">
+                Download an encrypted snapshot to move your diary between your laptop and phone.
+              </p>
+              <input
+                type="password"
+                value={backupPass}
+                onChange={(e) => setBackupPass(e.target.value)}
+                placeholder="Backup passphrase"
+                className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm outline-none"
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="rounded-xl px-4 py-2 text-sm font-semibold bg-[#E6B35A] text-[#1C1612] hover:brightness-105 transition"
+                >
+                  Download .evarune Backup
+                </button>
+                <label className="cursor-pointer rounded-xl border border-current/20 px-4 py-2 text-sm font-medium hover:border-[#E6B35A]">
+                  Restore Backup
+                  <input
+                    type="file"
+                    accept=".evarune"
+                    onChange={handleImportBackup}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+              {backupMsg && <p className="text-xs text-[#7EE2B8]">{backupMsg}</p>}
+            </div>
+
+            {/* Theme & Lock Controls (handy on mobile since sidebar is hidden) */}
+            <div className={`rounded-2xl border p-6 space-y-3 lg:hidden backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+              <p className="font-semibold">Appearance &amp; Vault</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="flex-1 rounded-xl border border-current/20 py-2 text-xs"
+                >
+                  {isDark ? 'Switch to Ivory' : 'Switch to Midnight'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    lockSession();
+                    router.push('/unlock');
+                  }}
+                  className="flex-1 rounded-xl border border-current/20 py-2 text-xs"
+                >
+                  Lock Vault
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        className={`fixed bottom-0 left-0 right-0 z-50 flex lg:hidden items-center justify-around border-t px-2 py-2.5 backdrop-blur-lg ${
+          isDark
+            ? 'bg-[#141110]/90 border-[#2A2320] text-[#F5EFE6]'
+            : 'bg-[#FFFBF7]/90 border-[#E6D6D3] text-[#3D3136]'
+        }`}
+      >
+        {navItems.map((item) => {
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                if (item.id === 'journal' && !activeId) {
+                  startNewEntry(todayIso);
+                } else {
+                  setActiveTab(item.id);
+                }
+              }}
+              className={`flex flex-col items-center gap-0.5 rounded-xl px-3 py-1 text-[10px] transition ${
+                active
+                  ? isDark
+                    ? 'bg-[#2B231E] text-[#E6B35A] font-medium'
+                    : 'bg-[#F5EAE8] text-[#3D3136] font-medium'
+                  : 'opacity-65'
+              }`}
+            >
+              <NavIcon name={item.icon} className="w-4 h-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }

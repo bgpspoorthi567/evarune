@@ -36,6 +36,7 @@ export default function VaultUnlockPage() {
   }
 
   return (
+    
     <main
       className="relative min-h-screen flex items-center justify-center px-6 py-12 overflow-hidden"
       style={{

@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Cormorant_Garamond, DM_Sans, Lora } from 'next/font/google';
 import { VaultSessionProvider } from '../components/VaultSessionProvider';
 import './globals.css';
@@ -24,9 +24,15 @@ const lora = Lora({
   display: 'swap',
 });
 
+
 export const metadata: Metadata = {
-  title: 'EVARUNE  Your story, safely within.',
-  description: 'A private, offline-first personal diary.',
+  title: 'EVARUNE',
+  description: 'Your quiet, local-first encrypted diary.',
+  manifest: '/manifest.json',
+};
+
+export const viewport: Viewport = {
+  themeColor: '#3D3136',
 };
 
 export default function RootLayout({
