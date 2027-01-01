@@ -10,6 +10,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@evarune/crypto-core": "workspace:*",
+    "@evarune/design-tokens": "workspace:*",
+    "@evarune/domain": "workspace:*",
+    "@evarune/shared": "workspace:*",
+    "@evarune/storage-web": "workspace:*",
+    "hash-wasm": "^4.13.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

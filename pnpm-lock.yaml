@@ -191,6 +191,9 @@ importers:
 
   apps/mobile:
     dependencies:
+      '@evarune/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
       '@expo/ui':
         specifier: ~58.2.1
         version: 58.2.1(@babel/core@7.29.21(supports-color@8.1.1))(expo@58.1.5)(react-dom@19.3.0(react@19.3.0))(react-native-worklets@0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.89.1(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)
@@ -270,6 +273,24 @@ importers:
 
   apps/web:
     dependencies:
+      '@evarune/crypto-core':
+        specifier: workspace:*
+        version: link:../../packages/crypto-core
+      '@evarune/design-tokens':
+        specifier: workspace:*
+        version: link:../../packages/design-tokens
+      '@evarune/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      '@evarune/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
+      '@evarune/storage-web':
+        specifier: workspace:*
+        version: link:../../packages/storage-web
+      hash-wasm:
+        specifier: ^4.13.0
+        version: 4.13.0
       next:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@7.29.21(supports-color@8.1.1))(@types/node@20.19.43)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -304,6 +325,34 @@ importers:
       typescript:
         specifier: ^5
         version: 5.9.3
+
+  packages/crypto-core:
+    dependencies:
+      '@evarune/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/design-tokens: {}
+
+  packages/domain:
+    dependencies:
+      '@evarune/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      '@evarune/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/shared: {}
+
+  packages/storage-web:
+    dependencies:
+      '@evarune/domain':
+        specifier: workspace:*
+        version: link:../domain
+      '@evarune/shared':
+        specifier: workspace:*
+        version: link:../shared
 
 packages:
 
@@ -3020,6 +3069,9 @@ packages:
   has-tostringtag@1.0.2:
     resolution: {integrity: sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw==}
     engines: {node: '>= 0.4'}
+
+  hash-wasm@4.13.0:
+    resolution: {integrity: sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ==}
 
   hashery@1.5.1:
     resolution: {integrity: sha512-iZyKG96/JwPz1N55vj2Ie2vXbhu440zfUfJvSwEqEbeLluk7NnapfGqa7LH0mOsnDxTF85Mx8/dyR6HfqcbmbQ==}
@@ -7722,6 +7774,8 @@ snapshots:
   has-tostringtag@1.0.2:
     dependencies:
       has-symbols: 1.1.0
+
+  hash-wasm@4.13.0: {}
 
   hashery@1.5.1:
     dependencies:
