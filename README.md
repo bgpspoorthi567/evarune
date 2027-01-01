@@ -76,5 +76,8 @@ pnpm --filter @evarune/web dev
 
 # Build for production
 pnpm --filter @evarune/web build
-License
+```
+
+### License
+```
 Personal project by Battula Guruprasad Spoorthi .
