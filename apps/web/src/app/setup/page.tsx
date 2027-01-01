@@ -140,7 +140,7 @@ export default function VaultSetupPage() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-full bg-[#9E7680] hover:bg-[#8D6670] text-[#FFFBF7] py-3 text-sm font-medium transition disabled:opacity-60"
+            className="w-full rounded-full bg-[#3D3136] hover:bg-[#2F2529] text-[#FFFBF7] py-3 text-sm font-semibold shadow-md transition disabled:opacity-60"
           >
             {busy ? 'Deriving key (Argon2id)…' : 'Create Local Vault'}
           </button>

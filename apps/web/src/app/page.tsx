@@ -28,7 +28,7 @@ export default function LandingPage() {
       <div className="relative z-10 w-full max-w-3xl flex flex-col items-center text-center space-y-8">
         <div className="inline-flex items-center gap-2 rounded-full border border-[#DFC9CC] bg-[#FFFBF7]/85 backdrop-blur-md px-4 py-1.5 text-[11px] uppercase tracking-[0.18em] text-[#7A6168]">
           <span>☾</span>
-          <span>Local-First · Private by Design</span>
+<span>Local-First · Private by Design</span>
         </div>
 
         <div className="space-y-3">
@@ -42,7 +42,7 @@ export default function LandingPage() {
 
         <p className="max-w-lg text-sm sm:text-base leading-relaxed text-[#4E3D43]">
           A home for everything you never said. A quiet, encrypted diary that
-          lives on your device first—with optional encrypted cloud sync whenever
+          lives on your device  first— with optional encrypted cloud sync whenever
           you choose.
         </p>
 
@@ -92,8 +92,8 @@ export default function LandingPage() {
         </div>
 
         <p className="text-[11px] text-[#7A686E] pt-2">
-          Preview build (Milestone 1) · Local-first encrypted diary vault.
-        </p>
+  Local-first encrypted vault · Argon2id + AES-GCM · Stored in IndexedDB on your device.
+</p>
       </div>
     </main>
   );

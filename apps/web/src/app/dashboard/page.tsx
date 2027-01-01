@@ -114,7 +114,7 @@ export default function DashboardPage() {
   const [entries, setEntries] = useState<DecryptedDiaryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<TabId>('home');
-  const [theme, setTheme] = useState<ThemeMode>('midnight');
+  const [theme, setTheme] = useState<ThemeMode>('ivory');
   useEffect(() => {
   if (!session) return;
   const TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
@@ -744,7 +744,7 @@ async function handleDeleteEntry(id: string) {
                     type="button"
                     onClick={handleSave}
                     disabled={saving || !body.trim()}
-                    className="rounded-full bg-[#7EE2B8] text-[#0D1A14] px-5 py-1.5 text-xs font-semibold disabled:opacity-50"
+                    className="rounded-full bg-[#34D399] hover:bg-[#2BC08A] text-[#062118] px-5 py-1.5 text-xs font-bold shadow-sm transition disabled:opacity-50"
                   >
                     {saving ? 'saving...' : 'save'}
                   </button>
