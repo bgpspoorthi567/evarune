@@ -116,11 +116,27 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [theme, setTheme] = useState<ThemeMode>('midnight');
   useEffect(() => {
-  const savedTheme = localStorage.getItem('evarune-theme') as ThemeMode | null;
-  if (savedTheme === 'midnight' || savedTheme === 'ivory') {
-    setTheme(savedTheme);
-  }
-}, []);
+  if (!session) return;
+  const TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+  let timer: ReturnType<typeof setTimeout>;
+
+  const resetTimer = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      lockSession();
+      router.replace('/unlock');
+    }, TIMEOUT_MS);
+  };
+
+  const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+  events.forEach((ev) => window.addEventListener(ev, resetTimer));
+  resetTimer();
+
+  return () => {
+    clearTimeout(timer);
+    events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+  };
+}, [session, lockSession, router]);
 
 function toggleTheme() {
   setTheme((prev) => {
@@ -1081,6 +1097,7 @@ async function handleDeleteEntry(id: string) {
 
         {/* SETTINGS */}
         {activeTab === 'settings' && (
+          
           <div className="max-w-2xl mx-auto space-y-5">
             <h2 className="font-[family-name:var(--font-heading)] text-4xl font-semibold">
               Settings
@@ -1100,6 +1117,13 @@ async function handleDeleteEntry(id: string) {
     placeholder="What should we call you?"
     className="w-full rounded-xl border border-current/20 bg-transparent px-3 py-2 text-sm outline-none"
   />
+  <div className={`rounded-2xl border p-6 space-y-2 text-xs leading-relaxed backdrop-blur-md ${isDark ? 'bg-[#211C19]/85 border-[#312924]' : 'bg-[#FFFBF7]/90 border-[#E6D6D3]'}`}>
+  <p className="text-sm font-semibold">Security &amp; Privacy Model</p>
+  <p><strong>Encryption:</strong> Diary content is encrypted locally with AES-GCM before being written to IndexedDB.</p>
+  <p><strong>Key Management:</strong> Your master password derives a key using Argon2id and lives only in memory while unlocked. It is never stored on disk.</p>
+  <p><strong>Metadata:</strong> Theme choice and display name are stored unencrypted in <code>localStorage</code>. All entry text stays encrypted.</p>
+  <p><strong>Sync &amp; Backups:</strong> EVARUNE is local-first with no cloud sync enabled. Moving devices uses passphrase-protected <code>.evarune</code> backup files.</p>
+</div>
 </div>
 
             {/* Weekly Writing Goal */}

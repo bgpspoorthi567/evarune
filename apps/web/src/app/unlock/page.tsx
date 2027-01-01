@@ -76,6 +76,7 @@ export default function VaultUnlockPage() {
             {brand.tagline}
           </p>
         </div>
+        
 
         <form onSubmit={handleUnlock} className="space-y-4 pt-1">
           <div className="space-y-1.5">
@@ -109,6 +110,11 @@ export default function VaultUnlockPage() {
           {error && (
             <p className="text-xs text-[#9E3E4B] text-center">{error}</p>
           )}
+          <p className="text-[11px] text-[#7A686E] text-center leading-relaxed">
+  Forgot your master password? Because EVARUNE never stores or sends your key,
+  there is no password reset or recovery email. Keep your password somewhere safe
+  and export regular <code>.evarune</code> backups.
+</p>
 
           <button
             type="submit"

@@ -81,6 +81,12 @@ export default function VaultSetupPage() {
           </Link>
           <p className="text-sm text-[#655A68]">Create your encrypted local vault</p>
         </div>
+        <div className="rounded-2xl border border-[#DFC9CC]/80 bg-[#FFFDFB]/70 p-3.5 text-[11px] text-[#4E3D43] space-y-1">
+  <p className="font-semibold text-[#3D3136]">Before you begin:</p>
+  <p>• Your diary is encrypted on this device with your password.</p>
+  <p>• We never see your password or entries—and cannot reset it if lost.</p>
+  <p>• Export a <code>.evarune</code> backup in Settings to move devices safely.</p>
+</div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
