@@ -1,0 +1,17 @@
+{
+  "name": "evarune",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "dev:web": "pnpm --filter @evarune/web dev",
+    "dev:mobile": "pnpm --filter @evarune/mobile start",
+    "build:web": "pnpm --filter @evarune/web build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}
